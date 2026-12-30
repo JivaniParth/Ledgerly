@@ -96,7 +96,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ route, onNavigate }) => {
                 <h2 className="font-bold text-gray-900 dark:text-white pt-2">2. What We Do NOT Collect</h2>
                 <ul className="list-disc pl-5 space-y-1">
                   <li>We do <strong>not</strong> collect bank credentials, UPI PINs, full credit card numbers, or CVVs.</li>
-                  <li>We do <strong>not</strong> read SMS messages (`READ_SMS`).</li>
+                  <li>We do <strong>not</strong> read SMS messages (<code className="px-1 py-0.5 rounded bg-gray-100 dark:bg-darkCard text-xs">READ_SMS</code>).</li>
                   <li>We do <strong>not</strong> sell your data, show third-party ads, or run lending/BNPL promotions.</li>
                 </ul>
 

@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Ledgerly",
+    "slug": "ledgerly",
+    "scheme": "ledgerly",
+    "version": "2.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.parthjivani.ledgerly",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Ledgerly uses Face ID to protect your personal finance records."
+      }
+    },
+    "android": {
+      "package": "com.parthjivani.ledgerly",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#0D1117",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.READ_SMS",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Ledgerly to use Face ID to unlock your finance dashboard."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
