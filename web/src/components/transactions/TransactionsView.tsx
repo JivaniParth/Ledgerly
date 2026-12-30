@@ -5,6 +5,7 @@ import {
   Trash2,
   Edit2,
   Divide,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
@@ -16,7 +17,13 @@ import {
   Contact,
   TransactionSplit,
 } from '../../lib/types';
-import { formatCurrency, formatIndianDate, formatIndianTime, formatIndianDateTime } from '../../lib/calculations';
+import {
+  formatCurrency,
+  formatIndianDate,
+  formatIndianTime,
+  formatIndianDateTime,
+  getTransactionTypeLabel,
+} from '../../lib/calculations';
 
 interface TransactionsViewProps {
   transactions: Transaction[];
@@ -64,6 +71,32 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     initialContactFilter ? String(initialContactFilter) : 'ALL'
   );
   const [datePeriod, setDatePeriod] = useState<string>('ALL'); // ALL, TODAY, WEEK, MONTH, 90DAYS
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [includedCategories, setIncludedCategories] = useState<string[]>([]);
+  const [excludedCategories, setExcludedCategories] = useState<string[]>([]);
+  const [selectedWalletsMulti, setSelectedWalletsMulti] = useState<string[]>([]);
+
+  const allCategories = useMemo(
+    () => Array.from(new Set([...expenseCategories, ...incomeCategories])),
+    [expenseCategories, incomeCategories]
+  );
+
+  const cycleCategoryChip = (cat: string) => {
+    if (includedCategories.includes(cat)) {
+      setIncludedCategories((prev) => prev.filter((c) => c !== cat));
+      setExcludedCategories((prev) => [...prev, cat]);
+    } else if (excludedCategories.includes(cat)) {
+      setExcludedCategories((prev) => prev.filter((c) => c !== cat));
+    } else {
+      setIncludedCategories((prev) => [...prev, cat]);
+    }
+  };
+
+  const toggleWalletChip = (walletKey: string) => {
+    setSelectedWalletsMulti((prev) =>
+      prev.includes(walletKey) ? prev.filter((w) => w !== walletKey) : [...prev, walletKey]
+    );
+  };
 
   // Deletion Confirm state
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -127,6 +160,27 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
         if (t.contact_id !== cId) return false;
       }
 
+      // Multi-Wallet Chip Filter
+      if (selectedWalletsMulti.length > 0) {
+        const matchesAny = selectedWalletsMulti.some((wk) => {
+          if (wk.startsWith('CC_')) return t.credit_card_id === parseInt(wk.replace('CC_', ''), 10);
+          if (wk.startsWith('CW_')) {
+            const wId = parseInt(wk.replace('CW_', ''), 10);
+            return t.custom_wallet_id === wId || t.destination_custom_wallet_id === wId;
+          }
+          return t.source_wallet === wk || t.destination_wallet === wk;
+        });
+        if (!matchesAny) return false;
+      }
+
+      // Multi-Category Include / Exclude Chips
+      if (includedCategories.length > 0 && !includedCategories.includes(t.category)) {
+        return false;
+      }
+      if (excludedCategories.length > 0 && excludedCategories.includes(t.category)) {
+        return false;
+      }
+
       // Date Range
       if (datePeriod === 'TODAY') {
         const startOfDay = new Date().setHours(0, 0, 0, 0);
@@ -153,6 +207,9 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     selectedMember,
     selectedContact,
     datePeriod,
+    includedCategories,
+    excludedCategories,
+    selectedWalletsMulti,
   ]);
 
   // Totals for current filtered list
@@ -183,7 +240,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
     const exportData = filteredTransactions.map((t) => ({
       ID: t.id,
       Date: formatIndianDateTime(t.date),
-      Type: t.type,
+      Type: getTransactionTypeLabel(t.type),
       Category: t.category,
       Amount: t.amount,
       Wallet: t.source_wallet,
@@ -337,7 +394,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <option value="ALL">All Types</option>
             <option value="PERSONAL_EXPENSE">Personal Expense</option>
             <option value="PERSONAL_INCOME">Personal Income</option>
-            <option value="FAMILY_TRANSFER">Family Transfer</option>
+            <option value="FAMILY_TRANSFER">Family Support</option>
             <option value="WALLET_TRANSFER">Wallet Transfer</option>
             <option value="BORROW_LEND">Borrow / Lend</option>
           </select>
@@ -397,6 +454,99 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
             <option value="90DAYS">Last 90 Days</option>
           </select>
         </div>
+
+        {/* Multi-Category & Multi-Wallet Filter Chips Toggle */}
+        <div className="flex items-center justify-between pt-1">
+          <button
+            type="button"
+            onClick={() => setShowAdvancedFilters((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-finance-blue hover:underline"
+          >
+            <SlidersHorizontal size={13} />
+            <span>
+              {showAdvancedFilters ? 'Hide' : 'Show'} Multi-Filter Chips
+              {includedCategories.length + excludedCategories.length + selectedWalletsMulti.length > 0
+                ? ` (${includedCategories.length + excludedCategories.length + selectedWalletsMulti.length} active)`
+                : ''}
+            </span>
+          </button>
+          {(includedCategories.length > 0 || excludedCategories.length > 0 || selectedWalletsMulti.length > 0) && (
+            <button
+              type="button"
+              onClick={() => {
+                setIncludedCategories([]);
+                setExcludedCategories([]);
+                setSelectedWalletsMulti([]);
+              }}
+              className="text-[11px] font-semibold text-finance-red hover:underline"
+            >
+              Clear chip filters
+            </button>
+          )}
+        </div>
+
+        {showAdvancedFilters && (
+          <div className="p-3 rounded-xl bg-gray-50 dark:bg-darkCard/40 border border-lightBorder dark:border-darkBorder space-y-3 text-[11px]">
+            <div>
+              <p className="font-semibold text-gray-600 dark:text-darkMuted mb-1.5">
+                Categories (click once = <span className="text-finance-green">include</span>, twice ={' '}
+                <span className="text-finance-red">exclude</span>, third = clear)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {allCategories.map((cat) => {
+                  const isInc = includedCategories.includes(cat);
+                  const isExc = excludedCategories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => cycleCategoryChip(cat)}
+                      className={`px-2.5 py-1 rounded-full border font-medium transition-colors ${
+                        isInc
+                          ? 'bg-emerald-500/15 border-emerald-500 text-emerald-700 dark:text-emerald-300'
+                          : isExc
+                          ? 'bg-red-500/15 border-red-500 text-red-700 dark:text-red-300 line-through'
+                          : 'bg-white dark:bg-darkSurface border-lightBorder dark:border-darkBorder text-gray-700 dark:text-gray-300'
+                      }`}
+                    >
+                      {isInc ? `+ ${cat}` : isExc ? `− ${cat}` : cat}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="font-semibold text-gray-600 dark:text-darkMuted mb-1.5">
+                Wallets (select one or more)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { key: 'EXPENSE_WALLET', label: 'Expense Wallet' },
+                  { key: 'SAVINGS_WALLET', label: 'Savings Wallet' },
+                  ...creditCards.map((c) => ({ key: `CC_${c.id}`, label: c.card_name })),
+                  ...customWallets.map((cw) => ({ key: `CW_${cw.id}`, label: cw.name })),
+                ].map((w) => {
+                  const active = selectedWalletsMulti.includes(w.key);
+                  return (
+                    <button
+                      key={w.key}
+                      type="button"
+                      onClick={() => toggleWalletChip(w.key)}
+                      className={`px-2.5 py-1 rounded-full border font-medium transition-colors ${
+                        active
+                          ? 'bg-finance-blue/15 border-finance-blue text-finance-blue dark:text-finance-blueLight'
+                          : 'bg-white dark:bg-darkSurface border-lightBorder dark:border-darkBorder text-gray-700 dark:text-gray-300'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Transactions Data Table ──────────────────────────────────── */}
@@ -471,7 +621,7 @@ export const TransactionsView: React.FC<TransactionsViewProps> = ({
                               : 'bg-purple-50 text-purple-600 dark:bg-purple-950/40'
                           }`}
                         >
-                          {tx.type.replace('_', ' ')}
+                          {getTransactionTypeLabel(tx.type)}
                         </span>
                       </td>
 

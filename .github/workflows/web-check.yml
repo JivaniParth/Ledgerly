@@ -1,0 +1,44 @@
+name: Web & Core CI Check
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'web/**'
+      - 'packages/core/**'
+      - '.github/workflows/web-check.yml'
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'packages/core/**'
+      - '.github/workflows/web-check.yml'
+
+jobs:
+  check:
+    name: Core Tests, Web Lint & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Run @ledgerly/core Unit Tests
+        run: node --test packages/core/tests/core.test.ts
+
+      - name: Install Web Dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint Web
+        working-directory: web
+        run: npm run lint
+
+      - name: Build Web
+        working-directory: web
+        run: npm run build

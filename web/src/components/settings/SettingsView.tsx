@@ -47,6 +47,9 @@ interface SettingsViewProps {
   onNavigateToExcel?: () => void;
   onClearAllData?: () => Promise<any>;
   onLogout?: () => void;
+  showPeopleTab?: boolean;
+  onTogglePeopleTab?: (val: boolean) => void;
+  hasPeopleData?: boolean;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -70,6 +73,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onNavigateToExcel,
   onClearAllData,
   onLogout,
+  showPeopleTab = false,
+  onTogglePeopleTab,
+  hasPeopleData = false,
 }) => {
   const {
     theme,
@@ -631,6 +637,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {onTogglePeopleTab && (
+              <div className="pt-3 border-t border-lightBorder dark:border-darkBorder flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                    Show People &amp; Family Hub in Sidebar
+                  </p>
+                  <p className="text-[11px] text-gray-500 dark:text-darkMuted">
+                    {hasPeopleData
+                      ? 'Automatically visible because you have family members, contacts, or IOUs.'
+                      : 'Hidden for solo use until toggled on or a person is added.'}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={showPeopleTab || hasPeopleData}
+                  disabled={hasPeopleData}
+                  onChange={(e) => onTogglePeopleTab(e.target.checked)}
+                  className="w-4 h-4 rounded text-finance-blue disabled:opacity-50"
+                />
+              </div>
+            )}
           </div>
         </div>
 

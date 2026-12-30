@@ -2,20 +2,15 @@ import React, { useState } from 'react';
 import {
   Wallet,
   CreditCard as CardIcon,
-  Users,
   Plus,
   ArrowRightLeft,
   Edit2,
   Trash2,
-  History,
 } from 'lucide-react';
 import {
   CreditCard,
   CustomWallet,
-  Contact,
-  LedgerEntity,
   Transaction,
-  WalletType,
 } from '../../lib/types';
 import {
   formatCurrency,
@@ -32,23 +27,12 @@ interface WalletsViewProps {
   transactions: Transaction[];
   creditCards: CreditCard[];
   customWallets: CustomWallet[];
-  contacts: Contact[];
-  ledgerEntities: LedgerEntity[];
   onAddCreditCard: (card: Omit<CreditCard, 'id'>) => Promise<any>;
   onUpdateCreditCard: (card: CreditCard) => Promise<any>;
   onDeleteCreditCard: (id: number) => Promise<any>;
   onAddCustomWallet: (wallet: Omit<CustomWallet, 'id'>) => Promise<any>;
   onUpdateCustomWallet: (wallet: CustomWallet) => Promise<any>;
   onDeleteCustomWallet: (id: number) => Promise<any>;
-  onAddContact: (name: string) => Promise<any>;
-  onUpdateContact: (contact: Contact) => Promise<any>;
-  onDeleteContact: (id: number) => Promise<any>;
-  onSettleUpEntity: (
-    entity: LedgerEntity,
-    walletType: WalletType,
-    customWalletId?: number | null
-  ) => Promise<any>;
-  onNavigateToFilteredTransactions: (isFamily: boolean, id: number) => void;
   onOpenTransferModal: () => void;
 }
 
@@ -58,24 +42,17 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
   transactions,
   creditCards,
   customWallets,
-  contacts: _contacts,
-  ledgerEntities,
   onAddCreditCard,
   onUpdateCreditCard,
   onDeleteCreditCard,
   onAddCustomWallet,
   onUpdateCustomWallet,
   onDeleteCustomWallet,
-  onAddContact,
-  onUpdateContact,
-  onDeleteContact,
-  onSettleUpEntity,
-  onNavigateToFilteredTransactions,
   onOpenTransferModal,
 }) => {
   const { expenseWalletColor } = useTheme();
 
-  // Tabs: 0: Standard, 1: Custom Wallets, 2: Credit Cards, 3: Debt Ledger
+  // Tabs: 0: Standard, 1: Custom Wallets, 2: Credit Cards
   const [activeSubTab, setActiveSubTab] = useState<number>(0);
 
   // Modals state
@@ -83,10 +60,6 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
   const [editingCard, setEditingCard] = useState<CreditCard | null>(null);
   const [showAddWallet, setShowAddWallet] = useState(false);
   const [editingWallet, setEditingWallet] = useState<CustomWallet | null>(null);
-  const [showAddContact, setShowAddContact] = useState(false);
-  const [editingContact, setEditingContact] = useState<Contact | null>(null);
-  const [settlingEntity, setSettlingEntity] = useState<LedgerEntity | null>(null);
-  const [settleWallet, setSettleWallet] = useState<WalletType>('EXPENSE_WALLET');
 
   // Form states
   const [cardName, setCardName] = useState('');
@@ -97,25 +70,14 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
   const [walletName, setWalletName] = useState('');
   const [walletColor, setWalletColor] = useState('#F5A623');
 
-  const [contactName, setContactName] = useState('');
-
-  // Settle up handler
-  const handleSettleUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!settlingEntity) return;
-    await onSettleUpEntity(settlingEntity, settleWallet);
-    setSettlingEntity(null);
-  };
-
   return (
     <div className="space-y-6">
       {/* ── Sub Navigation Tabs ───────────────────────────────────────── */}
       <div className="flex border-b border-lightBorder dark:border-darkBorder bg-white dark:bg-darkSurface rounded-2xl p-1.5 shadow-sm overflow-x-auto">
         {[
           { label: 'Standard Wallets', icon: <Wallet size={16} /> },
-          { label: 'Custom Wallets', icon: <Wallet size={16} /> },
+          { label: 'Sub-Wallets', icon: <Wallet size={16} /> },
           { label: 'Credit Cards', icon: <CardIcon size={16} /> },
-          { label: 'Borrow & Lend Ledger', icon: <Users size={16} /> },
         ].map((tab, idx) => (
           <button
             key={tab.label}
@@ -418,191 +380,6 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
         </div>
       )}
 
-      {/* ── TAB 3: CONTACTS & DEBT LEDGER ────────────────────────────── */}
-      {activeSubTab === 3 && (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="font-bold text-lg text-gray-900 dark:text-white">Borrow & Lend Ledger</h3>
-              <p className="text-xs text-gray-500 dark:text-darkMuted">
-                Track personal debts, split bills with friends and family, and settle balances.
-              </p>
-            </div>
-            <button
-              onClick={() => {
-                setContactName('');
-                setShowAddContact(true);
-              }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-finance-blue text-white text-xs font-bold shadow hover:bg-finance-blueDark transition-all"
-            >
-              <Plus size={16} />
-              <span>Add Contact</span>
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {ledgerEntities.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-xs text-gray-500 dark:text-darkMuted border border-dashed border-lightBorder dark:border-darkBorder rounded-2xl">
-                No contacts or family members in ledger. Click "+ Add Contact" to begin tracking debts!
-              </div>
-            ) : (
-              ledgerEntities.map((entity) => {
-                const owesYou = entity.balance > 0;
-                const youOwe = entity.balance < 0;
-
-                return (
-                  <div
-                    key={`${entity.isFamilyMember ? 'F' : 'C'}_${entity.id}`}
-                    className="p-4 rounded-2xl bg-white dark:bg-darkSurface border border-lightBorder dark:border-darkBorder shadow-sm flex flex-col justify-between space-y-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-10 h-10 rounded-full font-bold flex items-center justify-center text-sm ${
-                            entity.isFamilyMember
-                              ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300'
-                              : 'bg-finance-blue/10 text-finance-blue dark:bg-finance-blue/20'
-                          }`}
-                        >
-                          {entity.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-sm text-gray-900 dark:text-white">
-                            {entity.name}
-                          </h4>
-                          <span className="text-[11px] text-gray-500 dark:text-darkMuted">
-                            {entity.isFamilyMember
-                              ? `Family (${entity.relationship || 'Member'})`
-                              : 'Contact'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {!entity.isFamilyMember && (
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => {
-                              setEditingContact(entity.contactObj || null);
-                              setContactName(entity.name);
-                            }}
-                            className="p-1 rounded text-gray-400 hover:text-finance-blue"
-                            title="Edit"
-                          >
-                            <Edit2 size={13} />
-                          </button>
-                          <button
-                            onClick={() => onDeleteContact(entity.id)}
-                            className="p-1 rounded text-gray-400 hover:text-red-500"
-                            title="Delete"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Status Badge */}
-                    <div className="py-2 px-3 rounded-xl bg-gray-50 dark:bg-darkCard/50 border border-lightBorder dark:border-darkBorder/60 flex items-center justify-between">
-                      <span className="text-xs text-gray-600 dark:text-darkMuted">Status</span>
-                      <span
-                        className={`text-xs font-bold ${
-                          owesYou
-                            ? 'text-finance-green'
-                            : youOwe
-                            ? 'text-finance-red'
-                            : 'text-gray-500 dark:text-darkMuted'
-                        }`}
-                      >
-                        {owesYou
-                          ? `Owes you ${formatCurrency(entity.balance)}`
-                          : youOwe
-                          ? `You owe ${formatCurrency(Math.abs(entity.balance))}`
-                          : 'Settled up'}
-                      </span>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        onClick={() =>
-                          onNavigateToFilteredTransactions(entity.isFamilyMember, entity.id)
-                        }
-                        className="flex-1 py-1.5 px-3 rounded-lg border border-lightBorder dark:border-darkBorder text-gray-700 dark:text-darkMuted text-xs font-semibold hover:bg-gray-50 dark:hover:bg-darkCard flex items-center justify-center gap-1.5 transition-colors"
-                      >
-                        <History size={13} />
-                        <span>History</span>
-                      </button>
-
-                      {entity.balance !== 0 && (
-                        <button
-                          onClick={() => {
-                            setSettlingEntity(entity);
-                            setSettleWallet('EXPENSE_WALLET');
-                          }}
-                          className="py-1.5 px-3 rounded-lg bg-finance-blue text-white text-xs font-bold shadow hover:bg-finance-blueDark transition-all"
-                        >
-                          Settle Up
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Settle Up Modal ──────────────────────────────────────────── */}
-      {settlingEntity && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-darkSurface border border-lightBorder dark:border-darkBorder rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-gray-900 dark:text-white">
-              Settle Debt with {settlingEntity.name}
-            </h3>
-            <p className="text-xs text-gray-500 dark:text-darkMuted">
-              {settlingEntity.balance > 0
-                ? `${settlingEntity.name} owes you ${formatCurrency(settlingEntity.balance)}. Settle to mark this debt as collected.`
-                : `You owe ${settlingEntity.name} ${formatCurrency(
-                    Math.abs(settlingEntity.balance)
-                  )}. Settle to record your repayment.`}
-            </p>
-
-            <form onSubmit={handleSettleUp} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  {settlingEntity.balance > 0 ? 'Receive Funds Into' : 'Pay From Wallet'}
-                </label>
-                <select
-                  value={settleWallet}
-                  onChange={(e) => setSettleWallet(e.target.value as WalletType)}
-                  className="w-full px-3 py-2 rounded-xl border border-lightBorder dark:border-darkBorder bg-gray-50 dark:bg-darkCard text-xs font-semibold"
-                >
-                  <option value="EXPENSE_WALLET">Expense Wallet</option>
-                  <option value="SAVINGS_WALLET">Savings Wallet</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSettlingEntity(null)}
-                  className="px-3.5 py-1.5 rounded-lg border border-lightBorder dark:border-darkBorder text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-finance-blue text-white text-xs font-bold shadow hover:bg-finance-blueDark"
-                >
-                  Confirm Settlement
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {/* ── Add/Edit Custom Wallet Modal ──────────────────────────────── */}
       {(showAddWallet || editingWallet) && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -764,55 +541,6 @@ export const WalletsView: React.FC<WalletsViewProps> = ({
         </div>
       )}
 
-      {/* ── Add/Edit Contact Modal ────────────────────────────────────── */}
-      {(showAddContact || editingContact) && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-darkSurface border border-lightBorder dark:border-darkBorder rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
-            <h3 className="font-bold text-base text-gray-900 dark:text-white">
-              {editingContact ? 'Edit Contact' : 'Add New Contact'}
-            </h3>
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Contact Name
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Alex, Rahul"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-lightBorder dark:border-darkBorder bg-gray-50 dark:bg-darkCard text-xs font-semibold"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => {
-                  setShowAddContact(false);
-                  setEditingContact(null);
-                }}
-                className="px-3 py-1.5 rounded-lg border border-lightBorder dark:border-darkBorder text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={async () => {
-                  if (!contactName.trim()) return;
-                  if (editingContact) {
-                    await onUpdateContact({ ...editingContact, name: contactName.trim() });
-                  } else {
-                    await onAddContact(contactName.trim());
-                  }
-                  setShowAddContact(false);
-                  setEditingContact(null);
-                }}
-                className="px-4 py-1.5 rounded-lg bg-finance-blue text-white text-xs font-bold shadow"
-              >
-                Save Contact
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

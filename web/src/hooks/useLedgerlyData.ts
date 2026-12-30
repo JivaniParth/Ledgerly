@@ -386,7 +386,7 @@ export function useLedgerlyData() {
       fetchData();
       return { success: false, error: error.message };
     }
-    return { success: true };
+    return { success: true, member: newMember };
   };
 
   const updateFamilyMember = async (member: FamilyMember) => {

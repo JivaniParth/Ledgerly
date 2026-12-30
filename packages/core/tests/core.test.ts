@@ -7,6 +7,9 @@ import {
   calculateCreditCardSpend,
   calculate90DayOutflows,
   calculateBudgetSpent,
+  calculateSafeToSpendForecast,
+  getTransactionTypeLabel,
+  parseQuickTextEntry,
   calculateStreak,
   formatCurrency,
   formatIndianDate,
@@ -231,4 +234,83 @@ test('evaluateMathExpression respects precedence, strips commas, and guards divi
   assert.equal(evaluateMathExpression('50/0'), '');
   assert.equal(evaluateMathExpression('10+'), '10');
   assert.equal(evaluateMathExpression('-5+12.5'), '7.5');
+});
+
+test('getTransactionTypeLabel renames FAMILY_TRANSFER to Family Support', () => {
+  assert.equal(getTransactionTypeLabel('FAMILY_TRANSFER'), 'Family Support');
+  assert.equal(getTransactionTypeLabel('PERSONAL_EXPENSE'), 'Expense');
+  assert.equal(getTransactionTypeLabel('WALLET_TRANSFER'), 'Wallet Transfer');
+});
+
+test('calculateSafeToSpendForecast computes remaining budget and 30-day overdraft risk', () => {
+  const now = new Date('2026-10-10T12:00:00Z').getTime();
+  const day = 24 * 60 * 60 * 1000;
+  const txs: Transaction[] = [
+    makeTx({ id: 1, date: now - day, amount: 4000, source_wallet: 'EXPENSE_WALLET' }),
+  ];
+  const forecast = calculateSafeToSpendForecast(
+    2500,
+    txs,
+    [{ category: 'Overall', limit_amount: 10000 }],
+    [
+      {
+        id: 1,
+        amount: 3000,
+        notes: 'Rent',
+        type: 'PERSONAL_EXPENSE',
+        source_wallet: 'EXPENSE_WALLET',
+        category: 'Bills',
+        interval_type: 'Monthly',
+        last_applied_date: now - 25 * day,
+        next_due_date: now + 5 * day,
+        is_active: true,
+      },
+      {
+        id: 2,
+        amount: 500,
+        notes: 'Old Inactive',
+        type: 'PERSONAL_EXPENSE',
+        source_wallet: 'EXPENSE_WALLET',
+        category: 'Bills',
+        interval_type: 'Monthly',
+        last_applied_date: now - 25 * day,
+        next_due_date: now + 10 * day,
+        is_active: false,
+      },
+    ],
+    now
+  );
+
+  assert.equal(forecast.remainingMonthlyBudget, 6000);
+  assert.equal(forecast.upcomingRecurringTotal30d, 3000);
+  assert.equal(forecast.safeToSpend, 3000);
+  assert.equal(forecast.projectedExpenseBalance30d, -500);
+  assert.equal(forecast.overdraftRisk, true);
+});
+
+test('parseQuickTextEntry parses Indian amounts, wallet hints, and categories offline', () => {
+  const expCats = ['Food and drinks', 'Grocery', 'Travel', 'Medical', 'Bills'];
+  const incCats = ['Salary', 'Freelance', 'Other'];
+
+  const r1 = parseQuickTextEntry('₹1,200 petrol card', expCats, incCats);
+  assert.ok(r1);
+  assert.equal(r1.amount, '1200');
+  assert.equal(r1.type, 'PERSONAL_EXPENSE');
+  assert.equal(r1.walletHint, 'CREDIT_CARD');
+  assert.equal(r1.categoryHint, 'Travel');
+  assert.equal(r1.confidence, 'high');
+
+  const r2 = parseQuickTextEntry('15000 salary savings', expCats, incCats);
+  assert.ok(r2);
+  assert.equal(r2.amount, '15000');
+  assert.equal(r2.type, 'PERSONAL_INCOME');
+  assert.equal(r2.walletHint, 'SAVINGS_WALLET');
+  assert.equal(r2.categoryHint, 'Salary');
+
+  const r3 = parseQuickTextEntry('₹1,25,000.50 rent', expCats, incCats);
+  assert.ok(r3);
+  assert.equal(r3.amount, '125000.5');
+  assert.equal(r3.categoryHint, 'Bills');
+
+  assert.equal(parseQuickTextEntry('no numbers here', expCats, incCats), null);
 });

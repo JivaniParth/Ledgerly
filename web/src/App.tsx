@@ -31,6 +31,21 @@ const MainDashboardApp: React.FC = () => {
   const [pathname, setPathname] = useState<string>(() => window.location.pathname);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [collapsedSidebar, setCollapsedSidebar] = useState<boolean>(false);
+  const [forceShowPeopleTab, setForceShowPeopleTab] = useState<boolean>(() => {
+    return localStorage.getItem('ledgerly_show_people_tab') === 'true';
+  });
+
+  const handleTogglePeopleTab = (val: boolean) => {
+    setForceShowPeopleTab(val);
+    localStorage.setItem('ledgerly_show_people_tab', String(val));
+  };
+
+  const hasPeopleData =
+    data.familyMembers.length > 0 ||
+    data.contacts.length > 0 ||
+    data.ledgerEntities.length > 0 ||
+    data.splits.length > 0;
+  const showPeopleTab = forceShowPeopleTab || hasPeopleData;
 
   // Global Calculator Modal State
   const [showGlobalCalculator, setShowGlobalCalculator] = useState<boolean>(false);
@@ -89,7 +104,7 @@ const MainDashboardApp: React.FC = () => {
       case 'transactions':
         return 'Transactions History';
       case 'family':
-        return 'Family Hub';
+        return 'People';
       case 'analytics':
         return 'Estimation Insight & Analytics';
       case 'settings':
@@ -122,6 +137,7 @@ const MainDashboardApp: React.FC = () => {
         setActiveTab={setActiveTab}
         collapsed={collapsedSidebar}
         setCollapsed={setCollapsedSidebar}
+        showPeopleTab={showPeopleTab}
       />
 
       {/* Main Content Area */}
@@ -146,6 +162,7 @@ const MainDashboardApp: React.FC = () => {
               transactions={data.transactions}
               savingsGoals={data.savingsGoals}
               budgetGoals={data.budgetGoals}
+              recurringTransactions={data.recurringTransactions}
               creditCards={data.creditCards}
               monthlyProjection={data.monthlyProjection}
               streak={data.streak}
@@ -170,19 +187,12 @@ const MainDashboardApp: React.FC = () => {
               transactions={data.transactions}
               creditCards={data.creditCards}
               customWallets={data.customWallets}
-              contacts={data.contacts}
-              ledgerEntities={data.ledgerEntities}
               onAddCreditCard={data.addCreditCard}
               onUpdateCreditCard={data.updateCreditCard}
               onDeleteCreditCard={data.deleteCreditCard}
               onAddCustomWallet={data.addCustomWallet}
               onUpdateCustomWallet={data.updateCustomWallet}
               onDeleteCustomWallet={data.deleteCustomWallet}
-              onAddContact={data.addContact}
-              onUpdateContact={data.updateContact}
-              onDeleteContact={data.deleteContact}
-              onSettleUpEntity={data.settleUpEntity}
-              onNavigateToFilteredTransactions={handleNavigateToFilteredTransactions}
               onOpenTransferModal={() => {
                 setEditingTransaction(null);
                 setShowTransactionModal(true);
@@ -215,9 +225,15 @@ const MainDashboardApp: React.FC = () => {
             <FamilyHubView
               familyMembers={data.familyMembers}
               transactions={data.transactions}
+              contacts={data.contacts}
+              ledgerEntities={data.ledgerEntities}
               onAddFamilyMember={data.addFamilyMember}
               onUpdateFamilyMember={data.updateFamilyMember}
               onDeleteFamilyMember={data.deleteFamilyMember}
+              onAddContact={data.addContact}
+              onUpdateContact={data.updateContact}
+              onDeleteContact={data.deleteContact}
+              onSettleUpEntity={data.settleUpEntity}
               onNavigateToFilteredTransactions={handleNavigateToFilteredTransactions}
               onOpenTransferModalWithMember={(_memberId) => {
                 setEditingTransaction(null);
@@ -255,6 +271,9 @@ const MainDashboardApp: React.FC = () => {
               onNavigateToExcel={() => setActiveTab('excel')}
               onClearAllData={data.clearAllData}
               onLogout={logout}
+              showPeopleTab={forceShowPeopleTab}
+              onTogglePeopleTab={handleTogglePeopleTab}
+              hasPeopleData={hasPeopleData}
             />
           )}
 
@@ -282,6 +301,7 @@ const MainDashboardApp: React.FC = () => {
         }}
         onSubmit={data.addTransaction}
         onUpdate={data.updateTransaction}
+        onAddFamilyMember={data.addFamilyMember}
         editingTransaction={editingTransaction}
         familyMembers={data.familyMembers}
         creditCards={data.creditCards}

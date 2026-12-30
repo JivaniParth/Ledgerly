@@ -9,14 +9,22 @@ import {
   ChevronRight,
   Flame,
   Target,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   Transaction,
   SavingsGoal,
   BudgetGoal,
+  RecurringTransaction,
   CreditCard,
 } from '../../lib/types';
-import { formatCurrency, formatIndianDate, calculateCreditCardSpend } from '../../lib/calculations';
+import {
+  formatCurrency,
+  formatIndianDate,
+  calculateCreditCardSpend,
+  calculateSafeToSpendForecast,
+} from '../../lib/calculations';
 import { AmountInputField } from '../common/AmountInputField';
 import { evaluateMathExpression } from '../../lib/amountUtils';
 import { useTheme } from '../../context/ThemeContext';
@@ -27,6 +35,7 @@ interface DashboardViewProps {
   transactions: Transaction[];
   savingsGoals: SavingsGoal[];
   budgetGoals: BudgetGoal[];
+  recurringTransactions: RecurringTransaction[];
   creditCards: CreditCard[];
   monthlyProjection: number;
   streak: number;
@@ -42,6 +51,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   transactions,
   savingsGoals,
   budgetGoals,
+  recurringTransactions,
   creditCards,
   monthlyProjection,
   streak,
@@ -97,6 +107,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const overallBudgetGoal = useMemo(() => {
     return budgetGoals.find((b) => b.category?.toLowerCase() === 'overall');
   }, [budgetGoals]);
+
+  const forecast = useMemo(
+    () =>
+      calculateSafeToSpendForecast(
+        expenseBalance,
+        transactions,
+        budgetGoals,
+        recurringTransactions
+      ),
+    [expenseBalance, transactions, budgetGoals, recurringTransactions]
+  );
 
   // Credit Card with highest current month spend (resets each month to 0.00)
   const topCard = creditCards.length > 0
@@ -253,6 +274,67 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center justify-between text-xs text-finance-blue font-medium">
             <span>View Projection Details</span>
             <ChevronRight size={14} />
+          </div>
+        </div>
+      </div>
+
+      {/* ── Safe to Spend & 30-Day Bill Forecast ─────────────────────── */}
+      <div
+        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+          forecast.overdraftRisk
+            ? 'bg-red-50/70 dark:bg-red-950/20 border-red-200 dark:border-red-900/50'
+            : 'bg-white dark:bg-darkSurface border-lightBorder dark:border-darkBorder'
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div
+            className={`p-2.5 rounded-xl shrink-0 ${
+              forecast.overdraftRisk
+                ? 'bg-red-100 dark:bg-red-900/40 text-finance-red'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-finance-green'
+            }`}
+          >
+            {forecast.overdraftRisk ? <AlertTriangle size={20} /> : <ShieldCheck size={20} />}
+          </div>
+          <div>
+            <p className="text-xs font-bold text-gray-900 dark:text-white">
+              {forecast.overdraftRisk
+                ? '30-Day Bill Overdraft Risk'
+                : forecast.overallBudgetLimit !== null
+                ? 'Safe to Spend This Month'
+                : 'Projected Balance After Upcoming Bills'}
+            </p>
+            <p className="text-[11px] text-gray-500 dark:text-darkMuted">
+              {forecast.upcomingRecurringExpenses.length > 0
+                ? `${forecast.upcomingRecurringExpenses.length} active bill${forecast.upcomingRecurringExpenses.length === 1 ? '' : 's'} due within 30 days (${formatCurrency(forecast.upcomingRecurringTotal30d)})`
+                : 'No recurring expense bills due in the next 30 days'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-6 shrink-0">
+          <div className="text-right">
+            <p className="text-[10px] uppercase font-semibold text-gray-500 dark:text-darkMuted">
+              Safe to Spend
+            </p>
+            <p
+              className={`text-lg font-extrabold ${
+                forecast.safeToSpend >= 0 ? 'text-finance-green' : 'text-finance-red'
+              }`}
+            >
+              {formatCurrency(forecast.safeToSpend)}
+            </p>
+          </div>
+          <div className="text-right border-l border-lightBorder dark:border-darkBorder pl-5">
+            <p className="text-[10px] uppercase font-semibold text-gray-500 dark:text-darkMuted">
+              30d Expense Bal
+            </p>
+            <p
+              className={`text-sm font-bold ${
+                forecast.overdraftRisk ? 'text-finance-red' : 'text-gray-900 dark:text-white'
+              }`}
+            >
+              {formatCurrency(forecast.projectedExpenseBalance30d)}
+            </p>
           </div>
         </div>
       </div>

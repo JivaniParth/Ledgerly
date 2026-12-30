@@ -1,7 +1,100 @@
-import type { Transaction } from './types.ts';
+import type { BudgetGoal, RecurringTransaction, Transaction, TransactionType, WalletType } from './types.ts';
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+export function getTransactionTypeLabel(type: TransactionType): string {
+  switch (type) {
+    case 'PERSONAL_EXPENSE':
+      return 'Expense';
+    case 'PERSONAL_INCOME':
+      return 'Income';
+    case 'FAMILY_TRANSFER':
+      return 'Family Support';
+    case 'WALLET_TRANSFER':
+      return 'Wallet Transfer';
+    case 'BORROW_LEND':
+      return 'Borrow / Lend';
+  }
+}
+
+export interface SafeToSpendForecast {
+  overallBudgetLimit: number | null;
+  overallSpentThisMonth: number;
+  remainingMonthlyBudget: number | null;
+  upcomingRecurringExpenses: {
+    id: number;
+    notes: string;
+    category: string;
+    amount: number;
+    next_due_date: number;
+    source_wallet: WalletType;
+  }[];
+  upcomingRecurringTotal30d: number;
+  projectedExpenseBalance30d: number;
+  safeToSpend: number;
+  overdraftRisk: boolean;
+}
+
+/**
+ * Computes "Safe to Spend" and next-30-day recurring bill overdraft forecast.
+ */
+export function calculateSafeToSpendForecast(
+  expenseBalance: number,
+  transactions: Transaction[],
+  budgetGoals: BudgetGoal[],
+  recurringTransactions: RecurringTransaction[],
+  now: number = Date.now()
+): SafeToSpendForecast {
+  const thirtyDaysLater = now + 30 * 24 * 60 * 60 * 1000;
+  const overallGoal = budgetGoals.find((g) => g.category?.toLowerCase() === 'overall');
+  const overallBudgetLimit = overallGoal && overallGoal.limit_amount > 0 ? overallGoal.limit_amount : null;
+  const overallSpentThisMonth = calculateBudgetSpent(transactions, 'Overall', now);
+  const remainingMonthlyBudget =
+    overallBudgetLimit !== null ? round2(overallBudgetLimit - overallSpentThisMonth) : null;
+
+  const upcomingRecurringExpenses = recurringTransactions
+    .filter(
+      (r) =>
+        r.is_active &&
+        r.type === 'PERSONAL_EXPENSE' &&
+        r.next_due_date >= now &&
+        r.next_due_date <= thirtyDaysLater
+    )
+    .sort((a, b) => a.next_due_date - b.next_due_date)
+    .map((r) => ({
+      id: r.id,
+      notes: r.notes || r.category,
+      category: r.category,
+      amount: round2(Math.abs(r.amount || 0)),
+      next_due_date: r.next_due_date,
+      source_wallet: r.source_wallet,
+    }));
+
+  const upcomingExpenseWalletTotal = upcomingRecurringExpenses
+    .filter((r) => r.source_wallet === 'EXPENSE_WALLET')
+    .reduce((sum, r) => sum + r.amount, 0);
+
+  const upcomingRecurringTotal30d = round2(
+    upcomingRecurringExpenses.reduce((sum, r) => sum + r.amount, 0)
+  );
+  const projectedExpenseBalance30d = round2(expenseBalance - upcomingExpenseWalletTotal);
+  const safeToSpend =
+    remainingMonthlyBudget !== null
+      ? round2(remainingMonthlyBudget - upcomingRecurringTotal30d)
+      : projectedExpenseBalance30d;
+
+  return {
+    overallBudgetLimit,
+    overallSpentThisMonth,
+    remainingMonthlyBudget,
+    upcomingRecurringExpenses,
+    upcomingRecurringTotal30d,
+    projectedExpenseBalance30d,
+    safeToSpend,
+    overdraftRisk: projectedExpenseBalance30d < 0,
+  };
 }
 
 export function calculateExpenseBalance(transactions: Transaction[]): number {

@@ -29,6 +29,7 @@ interface SidebarProps {
   setActiveTab: (tab: ActiveTab) => void;
   collapsed: boolean;
   setCollapsed: (collapsed: boolean) => void;
+  showPeopleTab?: boolean;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -36,6 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   setActiveTab,
   collapsed,
   setCollapsed,
+  showPeopleTab = true,
 }) => {
   const { logout, userName } = useAuth();
 
@@ -43,7 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
     { id: 'wallets', label: 'Wallets & Cards', icon: <Wallet size={20} /> },
     { id: 'transactions', label: 'Transactions', icon: <ReceiptText size={20} /> },
-    { id: 'family', label: 'Family Hub', icon: <Users size={20} /> },
+    ...(showPeopleTab ? [{ id: 'family' as ActiveTab, label: 'People', icon: <Users size={20} /> }] : []),
     { id: 'analytics', label: 'Estimation & Stats', icon: <BarChart3 size={20} /> },
     { id: 'excel', label: 'Import Excel', icon: <FileSpreadsheet size={20} /> },
     { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
