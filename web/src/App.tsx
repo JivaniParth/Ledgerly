@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { useLedgerlyData } from './hooks/useLedgerlyData';
@@ -15,12 +15,20 @@ import { ExcelImportWizard } from './components/excel/ExcelImportWizard';
 import { TransactionModal } from './components/entry/TransactionModal';
 import { CalculatorModal } from './components/common/CalculatorModal';
 import { AuthPage } from './pages/AuthPage';
+import { LegalPage, LegalRoute } from './pages/LegalPages';
 import { Transaction } from './lib/types';
+
+const LEGAL_ROUTES: LegalRoute[] = ['/privacy', '/terms', '/support', '/delete-account'];
+
+function isLegalRoute(path: string): path is LegalRoute {
+  return (LEGAL_ROUTES as string[]).includes(path);
+}
 
 const MainDashboardApp: React.FC = () => {
   const { user, loading: authLoading, logout } = useAuth();
   const data = useLedgerlyData();
 
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [collapsedSidebar, setCollapsedSidebar] = useState<boolean>(false);
 
@@ -34,6 +42,24 @@ const MainDashboardApp: React.FC = () => {
   // Filter transfer states from other tabs to Transactions
   const [familyFilterForTransactions, setFamilyFilterForTransactions] = useState<number | null>(null);
   const [contactFilterForTransactions, setContactFilterForTransactions] = useState<number | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setPathname(path);
+    window.scrollTo({ top: 0 });
+  };
+
+  if (isLegalRoute(pathname)) {
+    return <LegalPage route={pathname} onNavigate={navigate} />;
+  }
 
   if (authLoading) {
     return (
@@ -51,7 +77,7 @@ const MainDashboardApp: React.FC = () => {
   }
 
   if (!user) {
-    return <AuthPage />;
+    return <AuthPage onNavigate={navigate} />;
   }
 
   const getPageTitle = (tab: ActiveTab): string => {
@@ -232,7 +258,7 @@ const MainDashboardApp: React.FC = () => {
             />
           )}
 
-          {activeTab === 'profile' && <ProfileView />}
+          {activeTab === 'profile' && <ProfileView onNavigate={navigate} />}
 
           {activeTab === 'excel' && (
             <ExcelImportWizard

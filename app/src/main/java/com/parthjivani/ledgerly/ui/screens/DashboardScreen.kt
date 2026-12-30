@@ -233,7 +233,7 @@ fun DashboardScreen(
                         (t.type == TransactionType.PERSONAL_EXPENSE &&
                             (t.sourceWallet == WalletType.EXPENSE_WALLET || t.sourceWallet == WalletType.CREDIT_CARD)) ||
                         (t.type == TransactionType.FAMILY_TRANSFER &&
-                            t.sourceWallet == WalletType.EXPENSE_WALLET &&
+                            (t.sourceWallet == WalletType.EXPENSE_WALLET || t.sourceWallet == WalletType.CREDIT_CARD) &&
                             t.direction == TransactionDirection.GIVEN_TO_THEM)
                     )
                 }.sumOf { it.amount }

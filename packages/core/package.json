@@ -1,0 +1,15 @@
+{
+  "name": "@ledgerly/core",
+  "private": true,
+  "version": "2.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./calculations": "./src/calculations.ts",
+    "./amountUtils": "./src/amountUtils.ts"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.ts"
+  }
+}

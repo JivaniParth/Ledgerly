@@ -3,7 +3,11 @@ import { Lock, Mail, User, ShieldCheck, ArrowRight, AlertCircle, CheckCircle2, X
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 
-export const AuthPage: React.FC = () => {
+interface AuthPageProps {
+  onNavigate?: (path: string) => void;
+}
+
+export const AuthPage: React.FC<AuthPageProps> = ({ onNavigate }) => {
   const { login, signup } = useAuth();
   const [isLoginTab, setIsLoginTab] = useState<boolean>(true);
 
@@ -242,6 +246,24 @@ export const AuthPage: React.FC = () => {
           <span>
             Connected to your Ledgerly Supabase backend. All data syncs in real-time with your phone.
           </span>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-gray-500 dark:text-darkMuted pt-1">
+          <button type="button" onClick={() => onNavigate?.('/privacy')} className="hover:text-finance-blue">
+            Privacy Policy
+          </button>
+          <span>•</span>
+          <button type="button" onClick={() => onNavigate?.('/terms')} className="hover:text-finance-blue">
+            Terms
+          </button>
+          <span>•</span>
+          <button type="button" onClick={() => onNavigate?.('/support')} className="hover:text-finance-blue">
+            Support
+          </button>
+          <span>•</span>
+          <button type="button" onClick={() => onNavigate?.('/delete-account')} className="hover:text-finance-red">
+            Delete Account
+          </button>
         </div>
       </div>
 

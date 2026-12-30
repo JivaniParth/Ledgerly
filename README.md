@@ -79,7 +79,7 @@ Ledgerly also includes a modern companion **Web App**, automated in-app updates 
 - **Background Work:** [AndroidX WorkManager](https://developer.android.com/topic/libraries/architecture/workmanager) for reliable offline sync
 - **Network & API:** [Retrofit 2](https://square.github.io/retrofit/) & [Moshi](https://github.com/square/moshi)
 - **Security:** Android KeyStore Provider with AES-GCM 256-bit cryptography
-- **Excel Engine:** [Apache POI](https://poi.apache.org/)
+- **Excel Engine:** Custom zero-dependency `.xlsx` parser (`ZipInputStream` + `XmlPullParser`)
 
 ### 💻 Web Companion App
 - **Framework:** [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
