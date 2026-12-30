@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,13 +12,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { router } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { Sparkles, Plus, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react-native';
 import { useTheme } from '../src/context/ThemeContext';
 import { useLedgerlyData } from '../src/context/LedgerlyDataContext';
 import {
   convertAmountToWords,
   evaluateMathExpression,
+  formatIndianDate,
   parseQuickTextEntry,
 } from '../src/lib/core';
 import type { TransactionDirection, WalletType } from '../src/lib/core';
@@ -26,7 +28,10 @@ type EntryMode = 'expense' | 'income' | 'wallet_transfer' | 'borrow_lend';
 
 export default function EntryModal() {
   const { palette } = useTheme();
+  const navigation = useNavigation();
+  const params = useLocalSearchParams<{ editId?: string }>();
   const {
+    transactions,
     expenseCategories,
     incomeCategories,
     familyMembers,
@@ -35,12 +40,19 @@ export default function EntryModal() {
     customWallets,
     expenseBalance,
     addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addFamilyMember,
   } = useLedgerlyData();
+
+  const editIdNum = params.editId ? Number(params.editId) : null;
+  const editingTx = editIdNum ? transactions.find((t) => t.id === editIdNum) ?? null : null;
 
   const [mode, setMode] = useState<EntryMode>('expense');
   const [quickText, setQuickText] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [notes, setNotes] = useState('');
+  const [txDateMs, setTxDateMs] = useState<number>(Date.now());
   const [category, setCategory] = useState(expenseCategories[0] || 'Groceries');
   const [wallet, setWallet] = useState<WalletType>('EXPENSE_WALLET');
   const [cardId, setCardId] = useState<number | null>(creditCards[0]?.id ?? null);
@@ -50,7 +62,37 @@ export default function EntryModal() {
   const [splitParticipantKeys, setSplitParticipantKeys] = useState<string[]>([]);
   const [blDirection, setBlDirection] = useState<TransactionDirection>('LENT');
   const [selectedContactId, setSelectedContactId] = useState<number | null>(contacts[0]?.id ?? null);
+  const [showAddPerson, setShowAddPerson] = useState(false);
+  const [newPersonName, setNewPersonName] = useState('');
+  const [newPersonRel, setNewPersonRel] = useState('Parent');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!editingTx) return;
+    navigation.setOptions({ title: 'Edit Transaction' });
+    setAmountInput(String(editingTx.amount));
+    setNotes(editingTx.notes || '');
+    setTxDateMs(editingTx.date);
+    setCategory(editingTx.category || 'Other');
+    setWallet(editingTx.source_wallet);
+    setCardId(editingTx.credit_card_id ?? creditCards[0]?.id ?? null);
+    setCustomWalletId(editingTx.custom_wallet_id ?? customWallets[0]?.id ?? null);
+    setForFamilyId(editingTx.family_member_id ?? null);
+    setSelectedContactId(editingTx.contact_id ?? contacts[0]?.id ?? null);
+    if (editingTx.type === 'PERSONAL_INCOME' || (editingTx.type === 'FAMILY_TRANSFER' && editingTx.direction === 'RECEIVED_FROM_THEM')) {
+      setMode('income');
+    } else if (editingTx.type === 'WALLET_TRANSFER') {
+      setMode('wallet_transfer');
+    } else if (editingTx.type === 'BORROW_LEND') {
+      setMode('borrow_lend');
+      if (editingTx.direction === 'LENT' || editingTx.direction === 'BORROWED') {
+        setBlDirection(editingTx.direction);
+      }
+    } else {
+      setMode('expense');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingTx?.id]);
 
   const splitParticipants = [
     ...contacts.map((c) => ({ key: `C:${c.id}`, label: c.name, contactId: c.id, familyId: null as number | null })),
@@ -88,6 +130,44 @@ export default function EntryModal() {
     const cleanAmount = Math.round(numericAmt * 100) / 100;
     setSaving(true);
     try {
+      if (editingTx) {
+        await updateTransaction({
+          ...editingTx,
+          amount: cleanAmount,
+          date: txDateMs,
+          notes: notes.trim(),
+          category: mode === 'wallet_transfer' || mode === 'borrow_lend' ? 'Other' : category,
+          type:
+            mode === 'expense'
+              ? forFamilyId
+                ? 'FAMILY_TRANSFER'
+                : 'PERSONAL_EXPENSE'
+              : mode === 'income'
+              ? forFamilyId
+                ? 'FAMILY_TRANSFER'
+                : 'PERSONAL_INCOME'
+              : mode === 'wallet_transfer'
+              ? 'WALLET_TRANSFER'
+              : 'BORROW_LEND',
+          source_wallet: mode === 'wallet_transfer' ? 'EXPENSE_WALLET' : mode === 'income' && wallet === 'CREDIT_CARD' ? 'EXPENSE_WALLET' : wallet,
+          destination_wallet: mode === 'wallet_transfer' ? 'SAVINGS_WALLET' : null,
+          direction:
+            mode === 'expense' && forFamilyId
+              ? 'GIVEN_TO_THEM'
+              : mode === 'income' && forFamilyId
+              ? 'RECEIVED_FROM_THEM'
+              : mode === 'borrow_lend'
+              ? blDirection
+              : null,
+          family_member_id: mode === 'expense' || mode === 'income' ? forFamilyId : null,
+          contact_id: mode === 'borrow_lend' ? selectedContactId : null,
+          credit_card_id: mode === 'expense' && wallet === 'CREDIT_CARD' ? cardId : null,
+          custom_wallet_id: wallet === 'TEMPORARY_WALLET' ? customWalletId : null,
+        });
+        router.back();
+        return;
+      }
+
       if (mode === 'expense') {
         const selectedSplits = isSplit
           ? splitParticipants.filter((p) => splitParticipantKeys.includes(p.key))
@@ -110,7 +190,7 @@ export default function EntryModal() {
         await addTransaction(
           {
             amount: cleanAmount,
-            date: Date.now(),
+            date: txDateMs,
             notes: notes.trim(),
             type: forFamilyId ? 'FAMILY_TRANSFER' : 'PERSONAL_EXPENSE',
             source_wallet: wallet,
@@ -125,7 +205,7 @@ export default function EntryModal() {
       } else if (mode === 'income') {
         await addTransaction({
           amount: cleanAmount,
-          date: Date.now(),
+          date: txDateMs,
           notes: notes.trim(),
           type: forFamilyId ? 'FAMILY_TRANSFER' : 'PERSONAL_INCOME',
           source_wallet: wallet === 'CREDIT_CARD' ? 'EXPENSE_WALLET' : wallet,
@@ -137,7 +217,7 @@ export default function EntryModal() {
       } else if (mode === 'wallet_transfer') {
         await addTransaction({
           amount: cleanAmount,
-          date: Date.now(),
+          date: txDateMs,
           notes: notes.trim() || 'Transfer to Savings',
           type: 'WALLET_TRANSFER',
           source_wallet: 'EXPENSE_WALLET',
@@ -147,7 +227,7 @@ export default function EntryModal() {
       } else {
         await addTransaction({
           amount: cleanAmount,
-          date: Date.now(),
+          date: txDateMs,
           notes: notes.trim(),
           type: 'BORROW_LEND',
           source_wallet: wallet,
@@ -352,8 +432,8 @@ export default function EntryModal() {
           </View>
         )}
 
-        {/* Optional Family Support Selector (Mutual exclusivity with Split) */}
-        {(mode === 'expense' || mode === 'income') && familyMembers.length > 0 && (
+        {/* Optional Family Support Selector + Inline Add Person */}
+        {(mode === 'expense' || mode === 'income') && (
           <View style={styles.field}>
             <Text style={[styles.label, { color: palette.muted }]}>
               {mode === 'expense' ? 'For (Family Support — optional, non-debt)' : 'From (Family Support — optional)'}
@@ -391,12 +471,19 @@ export default function EntryModal() {
                   </Text>
                 </Pressable>
               ))}
+              <Pressable
+                onPress={() => setShowAddPerson(true)}
+                style={[styles.chip, { backgroundColor: palette.surface, borderColor: palette.primary, flexDirection: 'row', alignItems: 'center', gap: 4 }]}
+              >
+                <Plus size={12} color={palette.primary} />
+                <Text style={{ fontSize: 12, color: palette.primary, fontWeight: '700' }}>Add Person</Text>
+              </Pressable>
             </ScrollView>
           </View>
         )}
 
-        {/* Split Bill Exclusivity Toggle */}
-        {mode === 'expense' && (
+        {/* Split Bill Exclusivity Toggle (new expenses only) */}
+        {mode === 'expense' && !editingTx && (
           <View style={{ gap: 8 }}>
             <View style={[styles.toggleRow, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <View style={{ flex: 1 }}>
@@ -498,6 +585,25 @@ export default function EntryModal() {
           </View>
         )}
 
+        {/* Date Stepper (Indian DD/MM/YYYY) */}
+        <View style={styles.field}>
+          <Text style={[styles.label, { color: palette.muted }]}>Date</Text>
+          <View style={[styles.dateRow, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Pressable onPress={() => setTxDateMs((d) => d - 86400000)} style={styles.dateStep}>
+              <ChevronLeft size={18} color={palette.text} />
+            </Pressable>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: palette.text }}>
+              {formatIndianDate(txDateMs)}
+            </Text>
+            <Pressable onPress={() => setTxDateMs((d) => d + 86400000)} style={styles.dateStep}>
+              <ChevronRight size={18} color={palette.text} />
+            </Pressable>
+            <Pressable onPress={() => setTxDateMs(Date.now())} style={[styles.todayBtn, { backgroundColor: palette.card }]}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: palette.primary }}>Today</Text>
+            </Pressable>
+          </View>
+        </View>
+
         <View style={styles.field}>
           <Text style={[styles.label, { color: palette.muted }]}>Notes</Text>
           <TextInput
@@ -514,9 +620,74 @@ export default function EntryModal() {
           onPress={handleSave}
           style={[styles.saveBtn, { backgroundColor: palette.primary, opacity: saving ? 0.6 : 1 }]}
         >
-          <Text style={styles.saveText}>{saving ? 'Saving...' : 'Save Transaction'}</Text>
+          <Text style={styles.saveText}>
+            {saving ? 'Saving...' : editingTx ? 'Update Transaction' : 'Save Transaction'}
+          </Text>
         </Pressable>
+
+        {editingTx && (
+          <Pressable
+            onPress={() =>
+              Alert.alert('Delete Transaction?', 'This removes the record permanently.', [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: async () => {
+                    await deleteTransaction(editingTx.id);
+                    router.back();
+                  },
+                },
+              ])
+            }
+            style={[styles.deleteBtn, { borderColor: palette.danger }]}
+          >
+            <Trash2 size={15} color={palette.danger} />
+            <Text style={{ color: palette.danger, fontSize: 14, fontWeight: '700' }}>Delete Transaction</Text>
+          </Pressable>
+        )}
       </ScrollView>
+
+      {/* Inline Add Family Member Modal */}
+      <Modal visible={showAddPerson} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: palette.text }}>Add Family Member</Text>
+            <TextInput
+              placeholder="Name (e.g. Mom, Dad)"
+              placeholderTextColor={palette.muted}
+              value={newPersonName}
+              onChangeText={setNewPersonName}
+              style={[styles.input, { backgroundColor: palette.card, borderColor: palette.border, color: palette.text }]}
+            />
+            <TextInput
+              placeholder="Relationship"
+              placeholderTextColor={palette.muted}
+              value={newPersonRel}
+              onChangeText={setNewPersonRel}
+              style={[styles.input, { backgroundColor: palette.card, borderColor: palette.border, color: palette.text }]}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16, alignItems: 'center' }}>
+              <Pressable onPress={() => setShowAddPerson(false)}>
+                <Text style={{ color: palette.muted, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  if (!newPersonName.trim()) return;
+                  const created = await addFamilyMember(newPersonName.trim(), newPersonRel.trim() || 'Family');
+                  setForFamilyId(created.id);
+                  setIsSplit(false);
+                  setNewPersonName('');
+                  setShowAddPerson(false);
+                }}
+                style={[styles.fillBtn, { backgroundColor: palette.primary, paddingHorizontal: 18, paddingVertical: 9 }]}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>Add</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -540,4 +711,10 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
   saveBtn: { paddingVertical: 15, borderRadius: 14, alignItems: 'center', marginTop: 6 },
   saveText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  deleteBtn: { flexDirection: 'row', gap: 8, paddingVertical: 13, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 6 },
+  dateStep: { padding: 6 },
+  todayBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 20 },
+  modalCard: { borderRadius: 18, borderWidth: 1, padding: 20, gap: 12 },
 });

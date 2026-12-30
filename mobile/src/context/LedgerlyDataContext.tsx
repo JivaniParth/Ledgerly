@@ -71,6 +71,7 @@ interface LedgerlyDataContextType {
     tx: Omit<Transaction, 'id'>,
     splitsData?: Omit<TransactionSplit, 'id' | 'transaction_id'>[]
   ) => Promise<{ success: boolean; error?: string }>;
+  updateTransaction: (tx: Transaction) => Promise<{ success: boolean; error?: string }>;
   deleteTransaction: (id: number) => Promise<void>;
   addFamilyMember: (name: string, relationship: string) => Promise<FamilyMember>;
   deleteFamilyMember: (id: number) => Promise<void>;
@@ -99,6 +100,15 @@ const LedgerlyDataContext = createContext<LedgerlyDataContextType | undefined>(u
 
 function nextId(): number {
   return Date.now() * 1000 + Math.floor(Math.random() * 1000);
+}
+
+function advanceDueDate(dueMs: number, interval: RecurringTransaction['interval_type']): number {
+  const d = new Date(dueMs);
+  if (interval === 'Daily') d.setDate(d.getDate() + 1);
+  else if (interval === 'Weekly') d.setDate(d.getDate() + 7);
+  else if (interval === 'Monthly') d.setMonth(d.getMonth() + 1);
+  else if (interval === 'Yearly') d.setFullYear(d.getFullYear() + 1);
+  return d.getTime();
 }
 
 export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -324,6 +334,58 @@ export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
 
       await reloadLocal();
+
+      // Auto-apply any active due recurring transactions (guard against duplicates via next_due_date advancement)
+      const now = Date.now();
+      const dueRows = await db.getAllAsync<Omit<RecurringTransaction, 'is_active'> & { is_active: number }>(
+        'SELECT * FROM recurring_transactions WHERE is_active = 1 AND next_due_date > 0 AND next_due_date <= ?',
+        [now]
+      );
+      if (dueRows.length > 0) {
+        let appliedAny = false;
+        for (const r of dueRows) {
+          let due = r.next_due_date;
+          let safety = 0;
+          while (due <= now && safety < 12) {
+            const txId = nextId();
+            const newTx: Transaction = {
+              id: txId,
+              amount: Math.abs(r.amount || 0),
+              date: due,
+              notes: r.notes ? `${r.notes} (Auto)` : `${r.category} (Auto)`,
+              type: r.type,
+              source_wallet: r.source_wallet,
+              category: r.category || 'Bills',
+              recurring_transaction_id: r.id,
+            };
+            await db.runAsync(
+              `INSERT OR REPLACE INTO transactions
+                (id, amount, date, notes, type, source_wallet, destination_wallet, family_member_id, direction, category, credit_card_id, recurring_transaction_id, custom_wallet_id, destination_custom_wallet_id, contact_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [newTx.id, newTx.amount, newTx.date, newTx.notes, newTx.type, newTx.source_wallet, null, null, null, newTx.category, null, newTx.recurring_transaction_id ?? null, null, null, null]
+            );
+            await enqueueSync('transactions', 'upsert', newTx);
+            const prevDue = due;
+            due = advanceDueDate(due, r.interval_type);
+            await db.runAsync(
+              'UPDATE recurring_transactions SET last_applied_date = ?, next_due_date = ? WHERE id = ?',
+              [prevDue, due, r.id]
+            );
+            await enqueueSync('recurring_transactions', 'upsert', {
+              ...r,
+              is_active: true,
+              last_applied_date: prevDue,
+              next_due_date: due,
+            });
+            appliedAny = true;
+            safety++;
+          }
+        }
+        if (appliedAny) {
+          await reloadLocal();
+          if (user && isSupabaseConfigured) flushPendingSync().catch(() => {});
+        }
+      }
     } catch {
       // Offline mode keeps local snapshot active
     } finally {
@@ -469,6 +531,40 @@ export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     }
 
+    await reloadLocal();
+    if (isOnline) flushPendingSync().catch(() => {});
+    return { success: true };
+  };
+
+  const updateTransaction = async (tx: Transaction) => {
+    const cleanTx: Transaction = {
+      ...tx,
+      amount: Math.round(Math.abs(tx.amount) * 100) / 100,
+    };
+    const db = await getDb();
+    await db.runAsync(
+      `INSERT OR REPLACE INTO transactions
+        (id, amount, date, notes, type, source_wallet, destination_wallet, family_member_id, direction, category, credit_card_id, recurring_transaction_id, custom_wallet_id, destination_custom_wallet_id, contact_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        cleanTx.id,
+        cleanTx.amount,
+        cleanTx.date,
+        cleanTx.notes || '',
+        cleanTx.type,
+        cleanTx.source_wallet,
+        cleanTx.destination_wallet ?? null,
+        cleanTx.family_member_id ?? null,
+        cleanTx.direction ?? null,
+        cleanTx.category || 'Other',
+        cleanTx.credit_card_id ?? null,
+        cleanTx.recurring_transaction_id ?? null,
+        cleanTx.custom_wallet_id ?? null,
+        cleanTx.destination_custom_wallet_id ?? null,
+        cleanTx.contact_id ?? null,
+      ]
+    );
+    await enqueueSync('transactions', 'upsert', cleanTx);
     await reloadLocal();
     if (isOnline) flushPendingSync().catch(() => {});
     return { success: true };
@@ -792,6 +888,7 @@ export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
         toggleShowPeopleTab,
         refreshData,
         addTransaction,
+        updateTransaction,
         deleteTransaction,
         addFamilyMember,
         deleteFamilyMember,

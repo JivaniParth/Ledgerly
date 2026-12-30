@@ -209,7 +209,11 @@ export default function DashboardTab() {
                 (tx.type === 'FAMILY_TRANSFER' && tx.direction === 'RECEIVED_FROM_THEM') ||
                 (tx.type === 'BORROW_LEND' && tx.direction === 'BORROWED');
               return (
-                <View key={tx.id} style={[styles.txRow, { borderTopColor: palette.border }]}>
+                <Pressable
+                  key={tx.id}
+                  onPress={() => router.push(`/entry?editId=${tx.id}`)}
+                  style={[styles.txRow, { borderTopColor: palette.border }]}
+                >
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: palette.text }} numberOfLines={1}>
                       {tx.notes || tx.category}
@@ -222,7 +226,7 @@ export default function DashboardTab() {
                     {isIn ? '+' : '-'}
                     {displayAmt(tx.amount)}
                   </Text>
-                </View>
+                </Pressable>
               );
             })
           )}
