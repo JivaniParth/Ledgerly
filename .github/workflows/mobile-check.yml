@@ -1,0 +1,46 @@
+name: Mobile App Check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'packages/core/**'
+      - '.github/workflows/mobile-check.yml'
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'packages/core/**'
+      - '.github/workflows/mobile-check.yml'
+
+jobs:
+  mobile-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Run shared core unit tests
+        run: node --test packages/core/tests/core.test.ts
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci --legacy-peer-deps
+
+      - name: Typecheck mobile app
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Verify Android JS bundle export
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
+        run: npx expo export --platform android --output-dir .expo-check

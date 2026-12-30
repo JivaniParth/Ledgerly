@@ -88,6 +88,10 @@ interface LedgerlyDataContextType {
   deleteCreditCard: (id: number) => Promise<void>;
   addCustomWallet: (wallet: Omit<CustomWallet, 'id'>) => Promise<void>;
   deleteCustomWallet: (id: number) => Promise<void>;
+  addRecurringTransaction: (rec: Omit<RecurringTransaction, 'id'>) => Promise<void>;
+  toggleRecurringTransaction: (rec: RecurringTransaction) => Promise<void>;
+  deleteRecurringTransaction: (id: number) => Promise<void>;
+  importTransactionsBulk: (rows: Omit<Transaction, 'id'>[]) => Promise<number>;
   wipeAllData: () => Promise<void>;
 }
 
@@ -661,6 +665,95 @@ export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
     if (isOnline) flushPendingSync().catch(() => {});
   };
 
+  const addRecurringTransaction = async (recData: Omit<RecurringTransaction, 'id'>) => {
+    const rec: RecurringTransaction = { ...recData, id: nextId() };
+    const db = await getDb();
+    await db.runAsync(
+      `INSERT OR REPLACE INTO recurring_transactions
+        (id, amount, notes, type, source_wallet, category, interval_type, last_applied_date, next_due_date, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        rec.id,
+        Math.abs(rec.amount),
+        rec.notes || '',
+        rec.type,
+        rec.source_wallet,
+        rec.category || 'Other',
+        rec.interval_type,
+        rec.last_applied_date || 0,
+        rec.next_due_date || 0,
+        rec.is_active ? 1 : 0,
+      ]
+    );
+    await enqueueSync('recurring_transactions', 'upsert', rec);
+    await reloadLocal();
+    if (isOnline) flushPendingSync().catch(() => {});
+  };
+
+  const toggleRecurringTransaction = async (rec: RecurringTransaction) => {
+    const updated: RecurringTransaction = { ...rec, is_active: !rec.is_active };
+    const db = await getDb();
+    await db.runAsync('UPDATE recurring_transactions SET is_active = ? WHERE id = ?', [
+      updated.is_active ? 1 : 0,
+      updated.id,
+    ]);
+    await enqueueSync('recurring_transactions', 'upsert', updated);
+    await reloadLocal();
+    if (isOnline) flushPendingSync().catch(() => {});
+  };
+
+  const deleteRecurringTransaction = async (id: number) => {
+    const db = await getDb();
+    await db.runAsync('DELETE FROM recurring_transactions WHERE id = ?', [id]);
+    await enqueueSync('recurring_transactions', 'delete', { id });
+    await reloadLocal();
+    if (isOnline) flushPendingSync().catch(() => {});
+  };
+
+  const importTransactionsBulk = async (rows: Omit<Transaction, 'id'>[]): Promise<number> => {
+    if (rows.length === 0) return 0;
+    const db = await getDb();
+    const base = Date.now() * 1000;
+    let count = 0;
+    await db.withTransactionAsync(async () => {
+      for (const r of rows) {
+        const cleanAmt = Math.round(Math.abs(r.amount) * 100) / 100;
+        if (!cleanAmt || !isFinite(cleanAmt)) continue;
+        const newTx: Transaction = { ...r, id: base + count, amount: cleanAmt };
+        await db.runAsync(
+          `INSERT OR REPLACE INTO transactions
+            (id, amount, date, notes, type, source_wallet, destination_wallet, family_member_id, direction, category, credit_card_id, recurring_transaction_id, custom_wallet_id, destination_custom_wallet_id, contact_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            newTx.id,
+            newTx.amount,
+            newTx.date,
+            newTx.notes || '',
+            newTx.type,
+            newTx.source_wallet,
+            newTx.destination_wallet ?? null,
+            newTx.family_member_id ?? null,
+            newTx.direction ?? null,
+            newTx.category || 'Other',
+            newTx.credit_card_id ?? null,
+            newTx.recurring_transaction_id ?? null,
+            newTx.custom_wallet_id ?? null,
+            newTx.destination_custom_wallet_id ?? null,
+            newTx.contact_id ?? null,
+          ]
+        );
+        await db.runAsync(
+          'INSERT INTO pending_sync (table_name, action, payload, created_at) VALUES (?, ?, ?, ?)',
+          ['transactions', 'upsert', JSON.stringify(newTx), Date.now()]
+        );
+        count++;
+      }
+    });
+    await reloadLocal();
+    if (isOnline && count > 0) flushPendingSync().catch(() => {});
+    return count;
+  };
+
   const wipeAllData = async () => {
     await clearAllLocalData();
     await reloadLocal();
@@ -716,6 +809,10 @@ export const LedgerlyDataProvider: React.FC<{ children: React.ReactNode }> = ({ 
         deleteCreditCard,
         addCustomWallet,
         deleteCustomWallet,
+        addRecurringTransaction,
+        toggleRecurringTransaction,
+        deleteRecurringTransaction,
+        importTransactionsBulk,
         wipeAllData,
       }}
     >

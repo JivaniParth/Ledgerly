@@ -71,6 +71,33 @@ const RootGate: React.FC = () => {
             headerTintColor: palette.text,
           }}
         />
+        <Stack.Screen
+          name="analytics"
+          options={{
+            headerShown: true,
+            title: 'Analytics & Insights',
+            headerStyle: { backgroundColor: palette.surface },
+            headerTintColor: palette.text,
+          }}
+        />
+        <Stack.Screen
+          name="profile"
+          options={{
+            headerShown: true,
+            title: 'Profile & Account',
+            headerStyle: { backgroundColor: palette.surface },
+            headerTintColor: palette.text,
+          }}
+        />
+        <Stack.Screen
+          name="import"
+          options={{
+            headerShown: true,
+            title: 'Import Excel / CSV',
+            headerStyle: { backgroundColor: palette.surface },
+            headerTintColor: palette.text,
+          }}
+        />
       </Stack>
     </>
   );

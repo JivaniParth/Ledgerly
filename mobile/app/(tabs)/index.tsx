@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Eye, EyeOff, Plus, Settings, ShieldCheck, AlertTriangle, Flame } from 'lucide-react-native';
+import { Eye, EyeOff, Plus, Settings, ShieldCheck, AlertTriangle, Flame, BarChart3 } from 'lucide-react-native';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useLedgerlyData } from '../../src/context/LedgerlyDataContext';
 import {
@@ -64,6 +64,12 @@ export default function DashboardTab() {
           </View>
         </View>
         <View style={styles.headerActions}>
+          <Pressable
+            onPress={() => router.push('/analytics')}
+            style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
+          >
+            <BarChart3 size={18} color={palette.text} />
+          </Pressable>
           <Pressable
             onPress={() => setMasked((m) => !m)}
             style={[styles.iconBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}

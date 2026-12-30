@@ -28,10 +28,10 @@ export async function exportTransactionsCsv(transactions: Transaction[]): Promis
   }
 }
 
-export async function pickSpreadsheetForPreview(): Promise<{
+export async function pickSpreadsheetRows(): Promise<{
   name: string;
-  rowCount: number;
-  previewRows: Record<string, unknown>[];
+  headers: string[];
+  rows: Record<string, unknown>[];
 } | null> {
   const res = await DocumentPicker.getDocumentAsync({
     type: [
@@ -49,10 +49,25 @@ export async function pickSpreadsheetForPreview(): Promise<{
   const wb = XLSX.read(base64, { type: 'base64' });
   const firstSheet = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, { defval: '' });
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
 
   return {
     name: asset.name,
-    rowCount: rows.length,
-    previewRows: rows.slice(0, 5),
+    headers,
+    rows,
+  };
+}
+
+export async function pickSpreadsheetForPreview(): Promise<{
+  name: string;
+  rowCount: number;
+  previewRows: Record<string, unknown>[];
+} | null> {
+  const res = await pickSpreadsheetRows();
+  if (!res) return null;
+  return {
+    name: res.name,
+    rowCount: res.rows.length,
+    previewRows: res.rows.slice(0, 5),
   };
 }
