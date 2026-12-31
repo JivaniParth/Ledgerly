@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   header: { paddingHorizontal: 16, paddingVertical: 12 },
   title: { fontSize: 22, fontWeight: '800' },
-  scroll: { padding: 16, gap: 12, paddingBottom: 40 },
+  scroll: { padding: 16, gap: 12, paddingBottom: 120 },
   primaryCard: { borderRadius: 18, padding: 18, gap: 6 },
   lblLight: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '700', letterSpacing: 0.7 },
   amtLight: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },

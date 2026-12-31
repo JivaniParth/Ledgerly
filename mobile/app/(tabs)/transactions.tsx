@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 13, paddingVertical: 2 },
   chipRow: { gap: 8, paddingVertical: 4 },
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
+  list: { padding: 16, gap: 10, paddingBottom: 120 },
   row: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, borderWidth: 1, gap: 10 },
   rightCol: { alignItems: 'flex-end', gap: 6 },
 });

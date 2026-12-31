@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   addBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   segWrap: { flexDirection: 'row', marginHorizontal: 16, borderRadius: 14, borderWidth: 1, padding: 4, gap: 4 },
   segBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
-  scroll: { padding: 16, gap: 12, paddingBottom: 32 },
+  scroll: { padding: 16, gap: 12, paddingBottom: 120 },
   card: { padding: 16, borderRadius: 16, borderWidth: 1, gap: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   kpiRow: { flexDirection: 'row', gap: 10 },

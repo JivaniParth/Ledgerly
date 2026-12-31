@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Eye, EyeOff, Plus, Settings, ShieldCheck, AlertTriangle, Flame, BarChart3 } from 'lucide-react-native';
 import { useTheme } from '../../src/context/ThemeContext';
@@ -14,6 +14,7 @@ import {
 
 export default function DashboardTab() {
   const { palette, expenseWalletColor } = useTheme();
+  const insets = useSafeAreaInsets();
   const {
     syncing,
     isOnline,
@@ -236,7 +237,13 @@ export default function DashboardTab() {
       {/* Floating Quick-Add Button */}
       <Pressable
         onPress={() => router.push('/entry')}
-        style={[styles.fab, { backgroundColor: palette.primary }]}
+        style={[
+          styles.fab,
+          {
+            backgroundColor: palette.primary,
+            bottom: Math.max(insets.bottom, 12) + 86,
+          },
+        ]}
       >
         <Plus size={24} color="#FFFFFF" />
       </Pressable>
@@ -253,7 +260,7 @@ const styles = StyleSheet.create({
   streakChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 10 },
   headerActions: { flexDirection: 'row', gap: 8 },
   iconBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, justifyContent: 'center', alignItems: 'center' },
-  scroll: { padding: 16, paddingBottom: 92, gap: 14 },
+  scroll: { padding: 16, paddingBottom: 176, gap: 14 },
   walletRow: { flexDirection: 'row', gap: 12 },
   walletCard: { flex: 1, borderRadius: 18, padding: 16, minHeight: 112, justifyContent: 'space-between' },
   walletLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 },
@@ -268,5 +275,5 @@ const styles = StyleSheet.create({
   barTrack: { height: 7, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 4 },
   txRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 8 },
-  fab: { position: 'absolute', right: 20, bottom: 20, width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', elevation: 5 },
+  fab: { position: 'absolute', right: 20, bottom: 100, width: 56, height: 56, borderRadius: 28, justifyContent: 'center', alignItems: 'center', elevation: 8, shadowColor: '#000000', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 } },
 });
