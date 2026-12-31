@@ -20,6 +20,15 @@ create table if not exists public.transaction_splits (
   created_at timestamptz not null default now()
 );
 
+-- Ensure user_id exists even if tables were previously created without it
+-- (Added nullable with default auth.uid() so existing rows do not fail a NOT NULL check;
+--  backfill any NULL user_id rows with your auth.users UUID before enforcing NOT NULL.)
+alter table public.contacts
+  add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
+
+alter table public.transaction_splits
+  add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete cascade;
+
 -- Ensure transactions has optional contact_id column
 alter table public.transactions
   add column if not exists contact_id bigint references public.contacts(id) on delete set null;

@@ -80,9 +80,11 @@ const MainDashboardApp: React.FC = () => {
     return (
       <div className="min-h-screen bg-lightBg dark:bg-darkBg flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-finance-blue text-white flex items-center justify-center font-bold text-2xl shadow-lg animate-pulse">
-            L
-          </div>
+          <img
+            src="/logo.png"
+            alt="Ledgerly Logo"
+            className="w-12 h-12 rounded-2xl object-cover shadow-lg ring-1 ring-emerald-500/20 animate-pulse"
+          />
           <p className="text-xs text-gray-500 dark:text-darkMuted font-medium">
             Loading Ledgerly...
           </p>

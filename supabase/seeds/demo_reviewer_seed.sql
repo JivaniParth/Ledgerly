@@ -20,9 +20,9 @@ begin
   values (v_fam_id, v_user_id, 'Aarav Sharma', 'Parent')
   on conflict (id) do nothing;
 
-  -- Contact (IOU / Split Bill)
-  insert into public.contacts (id, user_id, name)
-  values (v_con_id, v_user_id, 'Priya Patel')
+  -- Contact (IOU / Split Bill) — live schema has created_at bigint NOT NULL
+  insert into public.contacts (id, user_id, name, created_at)
+  values (v_con_id, v_user_id, 'Priya Patel', v_now_ms)
   on conflict (id) do nothing;
 
   -- Credit Card
@@ -35,16 +35,16 @@ begin
   values (v_cw_id, v_user_id, 'Weekend Trip', '#F5A623')
   on conflict (id) do nothing;
 
-  -- Categories
-  insert into public.categories (user_id, name, type) values
-    (v_user_id, 'Groceries', 'expense'),
-    (v_user_id, 'Dining', 'expense'),
-    (v_user_id, 'Bills', 'expense'),
-    (v_user_id, 'Travel', 'expense'),
-    (v_user_id, 'Medical', 'expense'),
-    (v_user_id, 'Shopping', 'expense'),
-    (v_user_id, 'Salary', 'income'),
-    (v_user_id, 'Freelance', 'income')
+  -- Categories (global table — live schema has only name, type with no user_id)
+  insert into public.categories (name, type) values
+    ('Groceries', 'expense'),
+    ('Dining', 'expense'),
+    ('Bills', 'expense'),
+    ('Travel', 'expense'),
+    ('Medical', 'expense'),
+    ('Shopping', 'expense'),
+    ('Salary', 'income'),
+    ('Freelance', 'income')
   on conflict do nothing;
 
   -- Budgets
@@ -77,7 +77,7 @@ begin
     (91000104, v_user_id, 680, v_now_ms - (1 * v_day_ms), 'Lunch with Colleagues', 'PERSONAL_EXPENSE', 'EXPENSE_WALLET', null, null, null, 'Dining', null, null, null),
     (91000105, v_user_id, 5000, v_now_ms - (3 * v_day_ms), 'Monthly Parents Support', 'FAMILY_TRANSFER', 'EXPENSE_WALLET', null, v_fam_id, 'GIVEN_TO_THEM', 'Bills', null, null, null),
     (91000106, v_user_id, 3299, v_now_ms - (4 * v_day_ms), 'Running Shoes', 'PERSONAL_EXPENSE', 'CREDIT_CARD', null, null, null, 'Shopping', v_cc_id, null, null),
-    (91000107, v_user_id, 1800, v_now_ms - (5 * v_day_ms), 'Pharmacy Checkup', 'PERSONAL_EXPENSE', 'CREDIT_CARD', null, v_fam_id, 'GIVEN_TO_THEM', 'Medical', v_cc_id, null, null),
+    (91000107, v_user_id, 1800, v_now_ms - (5 * v_day_ms), 'Pharmacy Checkup', 'FAMILY_TRANSFER', 'CREDIT_CARD', null, v_fam_id, 'GIVEN_TO_THEM', 'Medical', v_cc_id, null, null),
     (91000108, v_user_id, 2400, v_now_ms - (6 * v_day_ms), 'Dinner Split Advance', 'BORROW_LEND', 'EXPENSE_WALLET', null, null, 'LENT', 'Dining', null, null, v_con_id),
     (91000109, v_user_id, 12000, v_now_ms - (32 * v_day_ms), 'Freelance UI Design', 'PERSONAL_INCOME', 'SAVINGS_WALLET', null, null, null, 'Freelance', null, null, null),
     (91000110, v_user_id, 4200, v_now_ms - (35 * v_day_ms), 'Train Tickets', 'PERSONAL_EXPENSE', 'EXPENSE_WALLET', null, null, null, 'Travel', null, null, null),

@@ -112,7 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const deleteAccount = async () => {
     try {
-      const { error } = await supabase.functions.invoke('delete-account');
+      const { error } = await supabase.functions.invoke('delete_account');
       if (error) {
         return {
           success: false,

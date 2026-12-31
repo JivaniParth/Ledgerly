@@ -270,7 +270,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onNavigate }) => {
               setDeletingAccount(true);
               setDeleteError(null);
               try {
-                const { error } = await supabase.functions.invoke('delete-account');
+                const { error } = await supabase.functions.invoke('delete_account');
                 if (error) {
                   throw new Error(error.message || 'Deletion service unavailable.');
                 }

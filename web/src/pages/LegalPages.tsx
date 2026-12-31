@@ -28,7 +28,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ route, onNavigate }) => {
     setDeleting(true);
     setDeleteError(null);
     try {
-      const { error } = await supabase.functions.invoke('delete-account');
+      const { error } = await supabase.functions.invoke('delete_account');
       if (error) {
         throw new Error(
           error.message ||
@@ -60,9 +60,11 @@ export const LegalPage: React.FC<LegalPageProps> = ({ route, onNavigate }) => {
             <span>Back to Ledgerly</span>
           </button>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-finance-blue text-white flex items-center justify-center font-bold text-sm shadow">
-              L
-            </div>
+            <img
+              src="/logo.png"
+              alt="Ledgerly Logo"
+              className="w-8 h-8 rounded-xl object-cover shadow ring-1 ring-emerald-500/20"
+            />
             <span className="font-bold text-sm tracking-tight">Ledgerly</span>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -71,9 +72,11 @@ export default function LoginScreen() {
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <View style={[styles.logoBadge, { backgroundColor: palette.primary }]}>
-              <Text style={styles.logoText}>L</Text>
-            </View>
+            <Image
+              source={require('../../assets/icon.png')}
+              style={styles.logoImage}
+              resizeMode="cover"
+            />
             <Text style={[styles.title, { color: palette.text }]}>Ledgerly</Text>
             <Text style={[styles.subtitle, { color: palette.muted }]}>
               Personal Finance • Offline-First • Synced
@@ -201,8 +204,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   card: { borderRadius: 20, borderWidth: 1, padding: 24, gap: 12 },
-  logoBadge: { width: 52, height: 52, borderRadius: 16, alignSelf: 'center', justifyContent: 'center', alignItems: 'center' },
-  logoText: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },
+  logoImage: { width: 64, height: 64, borderRadius: 18, alignSelf: 'center' },
   title: { fontSize: 24, fontWeight: '800', textAlign: 'center' },
   subtitle: { fontSize: 12, textAlign: 'center', marginBottom: 4 },
   tabs: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
